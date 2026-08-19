@@ -101,6 +101,21 @@ code{background:#f1f5f9;padding:1px 5px;border-radius:4px;font-size:12.5px;}
 .toast{position:fixed;left:50%;top:24px;transform:translateX(-50%);background:var(--ok);color:#fff;
   padding:9px 18px;border-radius:8px;font-size:14px;opacity:0;transition:.25s;pointer-events:none;z-index:99;}
 .toast.show{opacity:1;}
+
+/* ===== 知识区 ===== */
+.know-list{display:flex;flex-direction:column;gap:14px;}
+.know-card{display:flex;align-items:center;gap:18px;background:var(--card);border:1px solid var(--line);
+  border-radius:var(--radius);padding:18px 22px;text-decoration:none;color:var(--ink);transition:.2s;
+  box-shadow:var(--shadow);position:relative;overflow:hidden;}
+.know-card:hover{border-color:var(--primary);box-shadow:0 4px 12px rgba(37,99,235,.12);transform:translateY(-1px);}
+.know-card .kn-num{font-size:36px;font-weight:800;color:#dbe4ff;min-width:48px;text-align:center;line-height:1;
+  font-variant-numeric:tabular-nums;}
+.know-card .kn-body{flex:1;min-width:0;}
+.know-card .kn-title{font-size:16px;font-weight:700;margin:0 0 4px;color:var(--ink);}
+.know-card .kn-desc{font-size:13px;color:var(--muted);margin:0;line-height:1.5;}
+.know-card .kn-arrow{font-size:22px;color:var(--primary);flex:0 0 auto;}
+.know-card::after{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--primary);opacity:0;transition:.2s;}
+.know-card:hover::after{opacity:1;}
 </style>
 </head>
 <body>
@@ -135,6 +150,7 @@ code{background:#f1f5f9;padding:1px 5px;border-radius:4px;font-size:12.5px;}
 <div class="tabs">
   <button class="tab-btn active" onclick="switchTab('ave')">AVE / CR 计算器</button>
   <button class="tab-btn" onclick="switchTab('slope')">简单斜率图生成器</button>
+  <button class="tab-btn" onclick="switchTab('know')">知识区</button>
 </div>
 
 <!-- =============================== -->
@@ -239,6 +255,24 @@ code{background:#f1f5f9;padding:1px 5px;border-radius:4px;font-size:12.5px;}
   </div>
 </div>
 
+<!-- =============================== -->
+<!-- 工具3：知识区                    -->
+<!-- =============================== -->
+<div id="tool-know" class="tool">
+  <div class="know-list">
+    <!-- 每加一篇知识，复制一个 <a class="know-card"> 块，改编号/标题/简介/链接即可 -->
+    <a class="know-card" href="纵向中介入入门.html" target="_blank">
+      <div class="kn-num">01</div>
+      <div class="kn-body">
+        <div class="kn-title">纵向中介分析 · 从 0 入门</div>
+        <p class="kn-desc">概念 → 数据 → 分析 → 结果，配流程图、示例数据与完整 Mplus 代码，初学者照着走即可上手。</p>
+      </div>
+      <div class="kn-arrow">&rarr;</div>
+    </a>
+    <!-- 以后加新文章在这里复制上面的 know-card 块，改编号/标题/简介/文件名即可 -->
+  </div>
+</div>
+
 <!-- Toast -->
 <div class="toast" id="toast"></div>
 
@@ -248,10 +282,9 @@ code{background:#f1f5f9;padding:1px 5px;border-radius:4px;font-size:12.5px;}
 <script>
 /* ===== Tab 切换 ===== */
 function switchTab(name){
+  var labels={'ave':'AVE','slope':'斜率','know':'知识'};
   document.querySelectorAll('.tab-btn').forEach((b,i)=>{
-    b.classList.toggle('active', b.textContent.includes(
-      name==='ave'?'AVE':'斜率'
-    ));
+    b.classList.toggle('active', b.textContent.includes(labels[name]||name));
   });
   document.querySelectorAll('.tool').forEach(t=>t.classList.remove('active'));
   document.getElementById('tool-'+name).classList.add('active');
