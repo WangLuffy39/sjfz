@@ -1,0 +1,836 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>交叉滞后模型（CLPM）从 0 到 1</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#ffffff; --ink:#1f2430; --sub:#5b6472;
+    --line:#e6e9ef; --brand:#2f6df0; --brand-soft:#eaf1ff;
+    --ok:#1f9d6b; --warn:#d98a00; --bad:#d2453b; --code:#f3f5f9;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    background:var(--bg);color:var(--ink);line-height:1.85;font-size:18px}
+  .wrap{max-width:1080px;margin:0 auto;padding:28px 20px 80px}
+  header.hero{background:linear-gradient(135deg,#2f6df0,#5b8def);color:#fff;border-radius:16px;padding:30px 30px 26px;box-shadow:0 8px 24px rgba(47,109,240,.18)}
+  header.hero h1{margin:0 0 8px;font-size:28px}
+  header.hero p{margin:4px 0;opacity:.95;font-size:16px}
+  header.hero .meta{margin-top:14px;font-size:14px;opacity:.85}
+  nav.toc{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:22px 0;position:sticky;top:10px;z-index:5}
+  nav.toc b{display:block;margin-bottom:8px;color:var(--sub);font-size:14px}
+  nav.toc a{display:inline-block;margin:4px 10px 4px 0;color:var(--brand);text-decoration:none;font-size:14.5px}
+  nav.toc a:hover{text-decoration:underline}
+  section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 24px;margin:18px 0}
+  h2{font-size:24px;margin:0 0 14px;padding-bottom:10px;border-bottom:2px solid var(--brand-soft);color:var(--ink)}
+  h2 .num{color:var(--brand);font-weight:800;margin-right:8px}
+  h3{font-size:19px;margin:20px 0 8px;color:#23314a}
+  h4{font-size:17px;margin:14px 0 6px;color:var(--sub)}
+  p{margin:8px 0}
+  ul,ol{margin:8px 0;padding-left:22px}
+  li{margin:5px 0}
+  .muted{color:var(--sub);font-size:14.5px}
+  table{border-collapse:collapse;width:100%;margin:14px 0;font-size:14.5px}
+  th,td{border:1px solid var(--line);padding:11px 12px;vertical-align:top;text-align:left}
+  th{background:var(--brand-soft);color:#1c3c79;font-weight:700}
+  tr:nth-child(even) td{background:#fafbfd}
+  .tag{display:inline-block;padding:2px 9px;border-radius:20px;font-size:12.5px;font-weight:700}
+  .t-ok{background:#e3f7ee;color:var(--ok)}
+  .t-warn{background:#fdf2dd;color:var(--warn)}
+  .t-bad{background:#fbe6e4;color:var(--bad)}
+  .t-info{background:var(--brand-soft);color:var(--brand)}
+  .callout{border-left:4px solid var(--brand);background:var(--brand-soft);padding:14px 18px;border-radius:0 10px 10px 0;margin:14px 0;font-size:17px}
+  .callout.warn{border-color:var(--warn);background:#fdf6e8}
+  .callout.bad{border-color:var(--bad);background:#fbeeed}
+  .callout b{color:#1c3c79}
+  .fig{margin:18px 0}
+  .fig svg{width:100%;height:auto;max-width:740px;display:block;margin:0 auto}
+  .fig .cap{color:var(--sub);font-size:14px;margin-top:6px;text-align:center}
+  code,.mono{font-family:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace;background:#eef2fb;padding:2px 7px;border-radius:5px;font-size:16px;color:#0c447c;word-break:break-word}
+  .pill{display:inline-block;background:#eaf1ff;color:#1c3c79;border-radius:6px;padding:3px 10px;font-size:13.5px;font-weight:700;margin:0 2px}
+  .foot{color:var(--sub);font-size:13px;margin-top:30px;text-align:center}
+  pre{background:#0f1830;color:#e7ecf7;padding:16px 18px;border-radius:10px;overflow:auto;font-size:14.5px;line-height:1.7;margin:14px 0;font-family:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace}
+  pre .c{color:#7f8db0;font-style:italic}
+  pre .k{color:#f0a868}
+  pre .s{color:#a3e4a1}
+  /* ============ 板块封面 ============ */
+  .sec-cover{position:relative;display:flex;align-items:center;gap:18px;border-radius:14px;padding:20px 24px;margin-bottom:18px;color:#fff;overflow:hidden;box-shadow:0 8px 22px rgba(31,36,48,.12)}
+  .sec-cover::before{content:"";position:absolute;right:-26px;top:-26px;width:130px;height:130px;border-radius:50%;background:rgba(255,255,255,.12)}
+  .sec-cover::after{content:"";position:absolute;right:46px;bottom:-42px;width:90px;height:90px;border-radius:50%;background:rgba(255,255,255,.08)}
+  .sec-cover .cv-num{font-size:52px;font-weight:800;line-height:.85;opacity:.95;font-variant-numeric:tabular-nums;min-width:60px;text-align:center}
+  .sec-cover .cv-body{flex:1;min-width:0;z-index:1}
+  .sec-cover h2{margin:0;font-size:21px;color:#fff;border:0;padding:0}
+  .sec-cover .cv-sub{margin:5px 0 0;font-size:13px;opacity:.92;line-height:1.5}
+  .sec-cover .cv-step{position:absolute;right:18px;bottom:12px;display:flex;align-items:center;gap:5px;z-index:1}
+  .sec-cover .cv-step .cv-tag{font-size:11px;opacity:.9;margin-right:4px}
+  .sec-cover .cv-step .dot{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.38)}
+  .sec-cover .cv-step .dot.on{background:#fff}
+  .cv-1{background:linear-gradient(135deg,#2f6df0,#5b8def)}
+  .cv-2{background:linear-gradient(135deg,#0F6E56,#3aa588)}
+  .cv-3{background:linear-gradient(135deg,#b5730f,#e0a23e)}
+  .cv-4{background:linear-gradient(135deg,#3B6D11,#7aa83a)}
+  .cv-5{background:linear-gradient(135deg,#c23a31,#e06b62)}
+  /* 结果卡片 */
+  .res-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:14px 0}
+  .res-card{border-radius:10px;padding:14px 14px;color:#fff}
+  .res-card h4{margin:0 0 6px;color:#fff;font-size:15px}
+  .res-card p{margin:0;font-size:12.5px;opacity:.95;line-height:1.55}
+  .res-1{background:linear-gradient(135deg,#0F6E56,#3aa588)}
+  .res-2{background:linear-gradient(135deg,#c23a31,#e06b62)}
+  .res-3{background:linear-gradient(135deg,#854f0b,#c79a3a)}
+  @media (max-width:640px){.res-grid{grid-template-columns:1fr}}
+  @media (max-width:640px){.wrap{padding:14px 10px 60px}nav.toc{position:static}header.hero{padding:22px}}
+  .small-note{font-size:12.5px;color:var(--sub)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="hero">
+  <h1>交叉滞后模型（CLPM）从 0 到 1</h1>
+  <p>三波追踪问卷数据完整示例：概念 → 研究设计 → 模拟数据 → 描述统计 → 测量不变性 → CLPM 建模 → 结果解读 → RI-CLPM 稳健性 → 论文报告</p>
+</header>
+
+<nav class="toc">
+  <b>目录</b>
+  <a href="#s1">一、认识 CLPM（概念）</a>
+  <a href="#s2">二、研究设计与数据（数据）</a>
+  <a href="#s3">三、描述统计与相关（探索）</a>
+  <a href="#s4">四、测量不变性（前提）</a>
+  <a href="#s5">五、CLPM 建模与拟合（建模）</a>
+  <a href="#s6">六、路径结果与解读（结果）</a>
+  <a href="#s7">七、模型比较与 RI-CLPM（稳健性）</a>
+  <a href="#s8">八、论文报告与交付文件（交付）</a>
+</nav>
+
+<!-- ==================== 一 概念 ==================== -->
+<section id="s1">
+  <div class="sec-cover cv-1">
+    <div class="cv-num">01</div>
+    <div class="cv-body">
+      <h2>认识 CLPM（概念）</h2>
+      <p class="cv-sub">CLPM 回答什么问题、核心参数有哪些、三波模型长什么样</p>
+    </div>
+    <div class="cv-step"><span class="cv-tag">板块 1 / 8</span>
+      <span class="dot on"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span>
+    </div>
+  </div>
+
+  <h3>1.1 CLPM 是什么、回答什么问题</h3>
+  <p><strong>交叉滞后面板模型</strong>（Cross-Lagged Panel Model, CLPM）是纵向数据中检验「两个变量谁领先谁」的经典模型。它同时估计两类路径：</p>
+  <ul>
+    <li><strong>自回归路径（autoregressive）</strong>：X<sub>t</sub> ← X<sub>t-1</sub>、Y<sub>t</sub> ← Y<sub>t-1</sub>，刻画变量「预测自己」的稳定性；</li>
+    <li><strong>交叉滞后路径（cross-lagged）</strong>：Y<sub>t</sub> ← X<sub>t-1</sub>、X<sub>t</sub> ← Y<sub>t-1</sub>，刻画「控制自己历史之后，一个变量对另一个变量后期水平的额外预测」——这正是判断时间先后因果倾向的关键。</li>
+  </ul>
+  <p>典型研究问题：<span class="pill">社交媒体用得多，会让幸福感下降吗？</span>还是<span class="pill">幸福感低的人，才更沉迷社交媒体？</span>截面数据分不清方向，三波追踪 + CLPM 就能把「SMU → SWB」与「SWB → SMU」两条路分开比较强弱。</p>
+  <div class="callout">
+    <b>一句话定位：</b>CLPM = 用「时间先后 + 控制自回归」把两个变量之间的双向影响拆开，看谁在带动谁。它提供的是<strong>历时性的统计证据</strong>，因果结论仍需理论支撑（Rogosa, 1980；Hamaker et al., 2015）。
+  </div>
+
+  <h3>1.2 与上一篇《纵向中介分析》的关系</h3>
+  <p>上一篇讲的纵向中介（X→M→Y）本质上是 CLPM 的<strong>三变量版本</strong>：把中介变量 M 也纳入交叉滞后框架。本篇聚焦最基础的两变量三波 CLPM——先把地基打牢，中介只是在其上多加一个变量与两条路径。</p>
+
+  <h3>1.3 核心参数表（必须记住）</h3>
+  <table>
+    <thead><tr><th>名称</th><th>符号</th><th>含义</th><th>本例（SMU 与 SWB）</th></tr></thead>
+    <tbody>
+      <tr><td><b>自回归</b></td><td>β<sub>SMU→SMU</sub>、β<sub>SWB→SWB</sub></td><td>变量跨波的稳定性（越大越稳定）</td><td>SMU1→SMU2、SMU2→SMU3；SWB1→SWB2、SWB2→SWB3</td></tr>
+      <tr><td><b>交叉滞后</b></td><td>β<sub>SMU→SWB</sub>、β<sub>SWB→SMU</sub></td><td>控制自回归后，一个变量对另一个变量后期水平的预测</td><td>SMU1→SWB2、SMU2→SWB3；SWB1→SMU2、SWB2→SMU3</td></tr>
+      <tr><td><b>同期相关</b></td><td>r<sub>SMU1,SWB1</sub></td><td>同一时点两变量的相关（T2/T3 为残差相关）</td><td>SMU1↔SWB1；SMU2↔SWB2；SMU3↔SWB3</td></tr>
+      <tr><td><b>残差相关</b></td><td>—</td><td>同题项跨波残差相关（item-specific 稳定方差）</td><td>如 sm1_1↔sm2_1、wb1_1↔wb2_1 等</td></tr>
+    </tbody>
+  </table>
+  <p class="muted">判断「谁主导」：比较两条交叉滞后路径的<strong>标准化系数</strong>。若 β<sub>SMU→SWB</sub> 显著而 β<sub>SWB→SMU</sub> 不显著，则证据倾向「SMU 领先 SWB」；两者都显著则为双向。</p>
+
+  <h3>1.4 三波 CLPM 模型图（两变量）</h3>
+  <div class="fig">
+    <svg viewBox="0 0 680 340" role="img" aria-label="三波两变量 CLPM 模型图">
+      <title>三波两变量 CLPM 模型图</title>
+      <desc>SMU 与 SWB 各三波，含自回归、交叉滞后、同期相关与残差相关</desc>
+      <defs>
+        <marker id="ar1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path>
+        </marker>
+      </defs>
+      <!-- 时间轴 -->
+      <text x="110" y="24" text-anchor="middle" font-size="13" font-weight="600" fill="#444441">T1（基线）</text>
+      <text x="340" y="24" text-anchor="middle" font-size="13" font-weight="600" fill="#444441">T2（6 个月后）</text>
+      <text x="570" y="24" text-anchor="middle" font-size="13" font-weight="600" fill="#444441">T3（12 个月后）</text>
+      <!-- 潜变量节点 -->
+      <g><rect x="68" y="90" width="84" height="38" rx="9" fill="#E6F1FB" stroke="#185FA5" stroke-width="0.8"></rect><text x="110" y="109" text-anchor="middle" dominant-baseline="central" font-size="13" font-weight="600" fill="#0C447C">SMU1</text><text x="110" y="123" text-anchor="middle" dominant-baseline="central" font-size="9" fill="#5F5E5A">3 题</text></g>
+      <g><rect x="68" y="210" width="84" height="38" rx="9" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"></rect><text x="110" y="229" text-anchor="middle" dominant-baseline="central" font-size="13" font-weight="600" fill="#085041">SWB1</text><text x="110" y="243" text-anchor="middle" dominant-baseline="central" font-size="9" fill="#5F5E5A">3 题</text></g>
+      <g><rect x="298" y="90" width="84" height="38" rx="9" fill="#E6F1FB" stroke="#185FA5" stroke-width="0.8"></rect><text x="340" y="109" text-anchor="middle" dominant-baseline="central" font-size="13" font-weight="600" fill="#0C447C">SMU2</text><text x="340" y="123" text-anchor="middle" dominant-baseline="central" font-size="9" fill="#5F5E5A">3 题</text></g>
+      <g><rect x="298" y="210" width="84" height="38" rx="9" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"></rect><text x="340" y="229" text-anchor="middle" dominant-baseline="central" font-size="13" font-weight="600" fill="#085041">SWB2</text><text x="340" y="243" text-anchor="middle" dominant-baseline="central" font-size="9" fill="#5F5E5A">3 题</text></g>
+      <g><rect x="528" y="90" width="84" height="38" rx="9" fill="#E6F1FB" stroke="#185FA5" stroke-width="0.8"></rect><text x="570" y="109" text-anchor="middle" dominant-baseline="central" font-size="13" font-weight="600" fill="#0C447C">SMU3</text><text x="570" y="123" text-anchor="middle" dominant-baseline="central" font-size="9" fill="#5F5E5A">3 题</text></g>
+      <g><rect x="528" y="210" width="84" height="38" rx="9" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"></rect><text x="570" y="229" text-anchor="middle" dominant-baseline="central" font-size="13" font-weight="600" fill="#085041">SWB3</text><text x="570" y="243" text-anchor="middle" dominant-baseline="central" font-size="9" fill="#5F5E5A">3 题</text></g>
+      <!-- 自回归 -->
+      <line x1="152" y1="109" x2="298" y2="109" stroke="#5F5E5A" stroke-width="1.6" marker-end="url(#ar1)"></line>
+      <line x1="382" y1="109" x2="528" y2="109" stroke="#5F5E5A" stroke-width="1.6" marker-end="url(#ar1)"></line>
+      <line x1="152" y1="229" x2="298" y2="229" stroke="#5F5E5A" stroke-width="1.6" marker-end="url(#ar1)"></line>
+      <line x1="382" y1="229" x2="528" y2="229" stroke="#5F5E5A" stroke-width="1.6" marker-end="url(#ar1)"></line>
+      <!-- 交叉滞后：SMU -> SWB（重点，红色实线，箭头指向 SWB 左边缘中部） -->
+      <line x1="152" y1="109" x2="298" y2="222" stroke="#c23a31" stroke-width="2.2" marker-end="url(#ar1)"></line>
+      <line x1="382" y1="109" x2="528" y2="222" stroke="#c23a31" stroke-width="2.2" marker-end="url(#ar1)"></line>
+      <text x="212" y="172" text-anchor="middle" font-size="12.5" font-weight="700" fill="#c23a31">β</text></svg><sub>SMU→SWB</sub>
+      <text x="464" y="172" text-anchor="middle" font-size="12.5" font-weight="700" fill="#c23a31">β<sub>SMU→SWB</sub></text>
+      <!-- 交叉滞后：SWB -> SMU（橙色虚线，箭头指向 SMU 左边缘中部） -->
+      <line x1="152" y1="229" x2="298" y2="116" stroke="#b5730f" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#ar1)">
+      <line x1="382" y1="229" x2="528" y2="116" stroke="#b5730f" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#ar1)">
+      <text x="212" y="264" text-anchor="middle" font-size="12.5" font-weight="700" fill="#b5730f">β<sub>SWB→SMU</sub></text>
+      <text x="464" y="264" text-anchor="middle" font-size="12.5" font-weight="700" fill="#b5730f">β<sub>SWB→SMU</sub></text>
+      <!-- 同期相关（双向弧线） -->
+      <path d="M110,132 Q110,170 110,208" fill="none" stroke="#3B6D11" stroke-width="1.6" marker-end="url(#ar1)">
+      <path d="M110,208 Q110,170 110,132" fill="none" stroke="#3B6D11" stroke-width="1.6" marker-end="url(#ar1)">
+      <text x="96" y="172" text-anchor="middle" font-size="11" font-weight="600" fill="#3B6D11">r₁</text>
+      <path d="M340,132 Q340,170 340,208" fill="none" stroke="#3B6D11" stroke-width="1.6" marker-end="url(#ar1)">
+      <path d="M340,208 Q340,170 340,132" fill="none" stroke="#3B6D11" stroke-width="1.6" marker-end="url(#ar1)">
+      <text x="326" y="172" text-anchor="middle" font-size="11" font-weight="600" fill="#3B6D11">r₂</text>
+      <path d="M570,132 Q570,170 570,208" fill="none" stroke="#3B6D11" stroke-width="1.6" marker-end="url(#ar1)">
+      <path d="M570,208 Q570,170 570,132" fill="none" stroke="#3B6D11" stroke-width="1.6" marker-end="url(#ar1)">
+      <text x="556" y="172" text-anchor="middle" font-size="11" font-weight="600" fill="#3B6D11">r₃</text>
+      <!-- 图例 -->
+      <g font-size="11.5" fill="#5F5E5A">
+        <line x1="60" y1="300" x2="92" y2="300" stroke="#5F5E5A" stroke-width="1.6"><text x="98" y="304">自回归（稳定性）</text>
+        <line x1="230" y1="300" x2="262" y2="300" stroke="#c23a31" stroke-width="2.2"><text x="268" y="304">交叉滞后 SMU→SWB（核心）</text>
+        <line x1="60" y1="322" x2="92" y2="322" stroke="#b5730f" stroke-width="1.8" stroke-dasharray="6 4"><text x="98" y="326">交叉滞后 SWB→SMU</text>
+        <line x1="230" y1="322" x2="262" y2="322" stroke="#3B6D11" stroke-width="1.6"><text x="268" y="326">同期相关 / 残差相关</text>
+      </line></line></line></line></g>
+    
+    <div class="cap">图 1 · 三波两变量 CLPM：灰色=自回归，红/橙=交叉滞后（谁带动谁），绿色=同期相关</div>
+  </path></path></path></path></path></path></line></line></div>
+
+  <div class="callout warn">
+    <b>为什么必须控制自回归：</b>如果不控制 SWB2 ← SWB1，那么 SWB2 ← SMU1 里会混入「SWB 自己过去的延续」。控制自回归之后，交叉滞后系数才真正反映「SMU1 对 SWB 后期水平的<strong>额外</strong>预测」，这是 CLPM 因果解读的基石。
+  </div>
+</section>
+
+<!-- ==================== 二 数据 ==================== -->
+<section id="s2">
+  <div class="sec-cover cv-2">
+    <div class="cv-num">02</div>
+    <div class="cv-body">
+      <h2>研究设计与数据（数据）</h2>
+      <p class="cv-sub">问卷长什么样、模拟数据如何生成（含代码）、缺失怎么处理</p>
+    </div>
+    <div class="cv-step"><span class="cv-tag">板块 2 / 8</span>
+      <span class="dot"></span><span class="dot on"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span>
+    </div>
+  </div>
+
+  <h3>2.1 研究设计与问卷</h3>
+  <p>示例研究：<strong>大学生社交媒体使用（SMU）与主观幸福感（SWB）的三波纵向追踪</strong>。同一批大学生间隔 6 个月施测 3 次（T1/T2/T3），N=420。两个构念均为潜变量，各由 3 道李克特 1–5 分题项测量：</p>
+  <table>
+    <thead><tr><th>潜变量</th><th>题项编号</th><th>模拟问卷题项（1=非常不同意 … 5=非常同意）</th></tr></thead>
+    <tbody>
+      <tr><td rowspan="3"><b>社交媒体使用<br>SMU</b></td><td>sm_t_1</td><td>我每天花大量时间刷社交媒体（如微信朋友圈、微博、抖音）</td></tr>
+      <tr><td>sm_t_2</td><td>社交媒体是我日常生活中不可或缺的一部分</td></tr>
+      <tr><td>sm_t_3</td><td>我经常忍不住打开社交媒体查看最新动态</td></tr>
+      <tr><td rowspan="3"><b>主观幸福感<br>SWB</b></td><td>wb_t_1</td><td>总的来说，我觉得自己的生活过得不错</td></tr>
+      <tr><td>wb_t_2</td><td>我对自己当前的生活状态感到满意</td></tr>
+      <tr><td>wb_t_3</td><td>我对未来充满希望</td></tr>
+    </tbody>
+  </table>
+  <p class="muted">t = 1/2/3 表示波次，如 sm2_1 是 T2 的第 1 题。加上性别（0=女,1=男）与年级（1–4）两个人口学变量。</p>
+  <div class="callout">
+    <b>研究假设（供后续对照）：</b>H1 社交媒体使用负向预测后期幸福感（β<sub>SMU→SWB</sub> &lt; 0）；H2 幸福感对后期社交媒体使用无显著预测（β<sub>SWB→SMU</sub> ≈ 0）。模拟数据按此设定生成，最终估计结果应当支持 H1、不拒绝 H2——这也是文献中常见的「单向负向」模式（如 Coyne et al., 2019）。
+  </div>
+
+  <h3>2.2 数据</h3>
+  <p>数据结构为<strong>宽格式</strong>：每人一行，列 = 变量_波次。下面预览前 4 行：</p>
+  <table>
+    <thead><tr><th>id</th><th>gender</th><th>grade</th><th>sm1_1</th><th>sm1_2</th><th>sm1_3</th><th>wb1_1</th><th>wb1_2</th><th>wb1_3</th><th>sm2_1</th><th>…</th><th>wb3_3</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>1</td><td>2</td><td>2</td><td>3</td><td>2</td><td>4</td><td>4</td><td>5</td><td>3</td><td>…</td><td>4</td></tr>
+      <tr><td>2</td><td>0</td><td>3</td><td>4</td><td>3</td><td>4</td><td>3</td><td>3</td><td>2</td><td>4</td><td>…</td><td>2</td></tr>
+      <tr><td>3</td><td>1</td><td>1</td><td>1</td><td>2</td><td>2</td><td>2</td><td>3</td><td>3</td><td>2</td><td>…</td><td>3</td></tr>
+      <tr><td>4</td><td>0</td><td>4</td><td>3</td><td>4</td><td>3</td><td>4</td><td>5</td><td>4</td><td>3</td><td>…</td><td>5</td></tr>
+    </tbody>
+  </table>
+
+  <h3>2.3 数据质量检查（缺失与 MCAR）</h3>
+  <p>分析前的第一件事：看清缺失情况。本例数据各波有效样本如下：</p>
+  <table>
+    <thead><tr><th>波次</th><th>有效样本</th><th>缺失人数</th><th>缺失率</th></tr></thead>
+    <tbody>
+      <tr><td>T1</td><td>420</td><td>0</td><td>0%</td></tr>
+      <tr><td>T2</td><td>391</td><td>29</td><td>6.9%</td></tr>
+      <tr><td>T3</td><td>324</td><td>96</td><td>22.9%</td></tr>
+    </tbody>
+  </table>
+  <p>进一步做<strong>近似 MCAR 检验</strong>：比较「T2/T3 缺失组」与「完整组」在 T1 量表均分上是否有显著差异。</p>
+  <table>
+    <thead><tr><th>分组</th><th>完整组 T1 均分</th><th>缺失组 T1 均分</th><th>t</th><th>p</th><th>结论</th></tr></thead>
+    <tbody>
+      <tr><td>T2 是否缺失</td><td>3.24</td><td>3.30</td><td>-0.85</td><td>0.399</td><td><span class="tag t-ok">无显著差异</span></td></tr>
+      <tr><td>T3 是否缺失</td><td>3.24</td><td>3.24</td><td>0.00</td><td>0.996</td><td><span class="tag t-ok">无显著差异</span></td></tr>
+    </tbody>
+  </table>
+  <div class="callout">
+    <b>结论：</b>缺失近似完全随机（MCAR），用<strong>全信息最大似然（FIML）</strong>处理即可——它利用每个个体所有可用信息，比删掉缺失个体更高效、更不易偏。Mplus 中 <code>ESTIMATOR=MLR</code> 即自动启用 FIML，无需额外设置。
+  </div>
+</section>
+
+<!-- ==================== 三 描述与相关 ==================== -->
+<section id="s3">
+  <div class="sec-cover cv-3">
+    <div class="cv-num">03</div>
+    <div class="cv-body">
+      <h2>描述统计与相关（探索）</h2>
+      <p class="cv-sub">各波均值/信度怎么看、相关矩阵透露了什么</p>
+    </div>
+    <div class="cv-step"><span class="cv-tag">板块 3 / 8</span>
+      <span class="dot"></span><span class="dot"></span><span class="dot on"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span>
+    </div>
+  </div>
+
+  <h3>3.1 描述性统计与信度</h3>
+  <p>将每个量表的 3 个题项求平均得到量表均分，计算各波均值、标准差、偏度、峰度与 Cronbach's α：</p>
+  <table>
+    <thead><tr><th>波次</th><th>变量</th><th>N</th><th>M</th><th>SD</th><th>偏度</th><th>峰度</th><th>α</th></tr></thead>
+    <tbody>
+      <tr><td rowspan="2">T1</td><td>SMU 社交媒体使用</td><td>420</td><td>3.08</td><td>0.86</td><td>-0.13</td><td>-0.35</td><td>0.852</td></tr>
+      <tr><td>SWB 主观幸福感</td><td>420</td><td>3.41</td><td>0.81</td><td>-0.06</td><td>-0.35</td><td>0.827</td></tr>
+      <tr><td rowspan="2">T2</td><td>SMU</td><td>391</td><td>3.09</td><td>0.84</td><td>-0.06</td><td>-0.36</td><td>0.840</td></tr>
+      <tr><td>SWB</td><td>391</td><td>3.45</td><td>0.83</td><td>-0.15</td><td>-0.44</td><td>0.840</td></tr>
+      <tr><td rowspan="2">T3</td><td>SMU</td><td>324</td><td>3.13</td><td>0.89</td><td>-0.08</td><td>-0.47</td><td>0.876</td></tr>
+      <tr><td>SWB</td><td>324</td><td>3.44</td><td>0.79</td><td>-0.10</td><td>-0.59</td><td>0.836</td></tr>
+    </tbody>
+  </table>
+  <p><strong>怎么解读：</strong>① 两变量均值跨波非常稳定（3.08→3.13、3.41→3.44），说明整体水平变化不大，个体差异才是分析重点；② 偏度/峰度绝对值都 &lt; 1，接近正态，可用最大似然类估计；③ 各波 α 均在 0.82–0.88，信度良好，支持用潜变量建模。</p>
+
+  <h3>3.2 相关矩阵（量表均分）</h3>
+  <table>
+    <thead><tr><th></th><th>SMU1</th><th>SMU2</th><th>SMU3</th><th>SWB1</th><th>SWB2</th><th>SWB3</th></tr></thead>
+    <tbody>
+      <tr><td><b>SMU1</b></td><td>1</td><td>0.525</td><td>0.255</td><td>-0.253</td><td>-0.353</td><td>-0.311</td></tr>
+      <tr><td><b>SMU2</b></td><td>0.525</td><td>1</td><td>0.507</td><td>-0.081</td><td>-0.188</td><td>-0.237</td></tr>
+      <tr><td><b>SMU3</b></td><td>0.255</td><td>0.507</td><td>1</td><td>-0.081</td><td>-0.203</td><td>-0.152</td></tr>
+      <tr><td><b>SWB1</b></td><td>-0.253</td><td>-0.081</td><td>-0.081</td><td>1</td><td>0.544</td><td>0.361</td></tr>
+      <tr><td><b>SWB2</b></td><td>-0.353</td><td>-0.188</td><td>-0.203</td><td>0.544</td><td>1</td><td>0.514</td></tr>
+      <tr><td><b>SWB3</b></td><td>-0.311</td><td>-0.237</td><td>-0.152</td><td>0.361</td><td>0.514</td><td>1</td></tr>
+    </tbody>
+  </table>
+  <div class="fig">
+    <svg viewBox="0 0 680 205" role="img" aria-label="相关矩阵解读示意图">
+      <title>相关矩阵解读示意图</title>
+      <defs>
+        <marker id="ar2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path>
+        </marker>
+      </defs>
+      <!-- 稳定性相关 -->
+      <g>
+        <rect x="40" y="28" width="190" height="62" rx="8" fill="#EAF1FF" stroke="#2F6DF0" stroke-width="0.8"></rect>
+        <text x="135" y="48" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1c3c79">稳定性相关</text>
+        <text x="135" y="68" text-anchor="middle" font-size="10.5" fill="#5b6472">r(SMU1,SMU2)=0.53</text>
+        <text x="135" y="83" text-anchor="middle" font-size="10.5" fill="#5b6472">r(SWB1,SWB2)=0.54</text>
+      </g>
+      <line x1="230" y1="59" x2="250" y2="59" stroke="#2F6DF0" stroke-width="1.5" marker-end="url(#ar2)"></line>
+      <!-- 同期相关 -->
+      <g>
+        <rect x="252" y="28" width="180" height="62" rx="8" fill="#E3F7EE" stroke="#1f9d6b" stroke-width="0.8"></rect>
+        <text x="342" y="48" text-anchor="middle" font-size="12.5" font-weight="600" fill="#0f6e56">同期相关</text>
+        <text x="342" y="68" text-anchor="middle" font-size="10.5" fill="#5b6472">r(SMU1,SWB1)=-0.25</text>
+        <text x="342" y="83" text-anchor="middle" font-size="10.5" fill="#5b6472">同波负相关</text>
+      </g>
+      <line x1="432" y1="59" x2="452" y2="59" stroke="#1f9d6b" stroke-width="1.5" marker-end="url(#ar2)"></line>
+      <!-- 交叉相关 -->
+      <g>
+        <rect x="454" y="28" width="196" height="62" rx="8" fill="#FBE6E4" stroke="#d2453b" stroke-width="0.8"></rect>
+        <text x="552" y="48" text-anchor="middle" font-size="12.5" font-weight="600" fill="#a12b23">交叉相关（前兆）</text>
+        <text x="552" y="68" text-anchor="middle" font-size="10.5" fill="#5b6472">SMU1→SWB2: -0.35</text>
+        <text x="552" y="83" text-anchor="middle" font-size="10.5" fill="#5b6472">SWB1→SMU2: -0.08</text>
+      </g>
+      <text x="340" y="122" text-anchor="middle" font-size="12" fill="#5b6472">观察：SMU1 与 SWB2 的负相关（-0.35）明显强于 SWB1 与 SMU2（-0.08）</text>
+      <text x="340" y="148" text-anchor="middle" font-size="12" fill="#5b6472">→ 初步暗示「SMU 领先 SWB」的方向，但相关 ≠ 因果，需 CLPM 正式检验</text>
+      <text x="340" y="178" text-anchor="middle" font-size="11.5" fill="#2f6df0" font-weight="600">这正是 1.4 节模型图里要检验的交叉滞后差异</text>
+    </svg>
+    <div class="cap">图 2 · 相关矩阵三看：稳定性 / 同期 / 交叉相关</div>
+  </div>
+  <p><strong>怎么解读：</strong>① <strong>稳定性相关</strong>高（0.51–0.54）：两个变量跨波都较稳定，控制自回归是必要的；② <strong>同期相关</strong>为负：使用社交媒体多的人幸福感更低；③ <strong>交叉相关</strong>不对称：SMU1 对 SWB2 的负相关（-0.353）强于 SWB1 对 SMU2（-0.081）——方向性线索，但不是结论。</p>
+</section>
+
+<!-- ==================== 四 测量不变性 ==================== -->
+<section id="s4">
+  <div class="sec-cover cv-4">
+    <div class="cv-num">04</div>
+    <div class="cv-body">
+      <h2>测量不变性（前提）</h2>
+      <p class="cv-sub">为什么跨时点比较前必须先做不变性、四层次结果与判定</p>
+    </div>
+    <div class="cv-step"><span class="cv-tag">板块 4 / 8</span>
+      <span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot on"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span>
+    </div>
+  </div>
+
+  <h3>4.1 为什么必须做「测量不变性」</h3>
+  <p>CLPM 比较的是「T1 的 SMU 对 T2 的 SWB」与「T1 的 SWB 对 T2 的 SMU」——前提是<strong>每个构念在不同时点测的是同一个东西</strong>。如果量表在 T1 和 T2 的因子载荷不同、或截距漂移，那「SWB 从 T1 到 T2 的变化」可能只是测量工具本身变了，而非真实变化。</p>
+  <p>纵向测量不变性按严格程度分四层，逐层递进（Cheung &amp; Rensvold, 2002；Chen, 2007）：</p>
+  <table>
+    <thead><tr><th>层次</th><th>约束内容</th><th>满足后可做什么</th></tr></thead>
+    <tbody>
+      <tr><td><b>形态不变</b> Configural</td><td>各时点因子结构相同（哪些题测哪个因子）</td><td>基础前提，证明构念结构跨时点一致</td></tr>
+      <tr><td><b>弱不变</b> Metric</td><td>+ 载荷跨时点相等</td><td>跨时点比较回归系数/相关（CLPM 路径可比）</td></tr>
+      <tr><td><b>强不变</b> Scalar</td><td>+ 截距跨时点相等</td><td>跨时点比较潜均值（分数变化有意义）</td></tr>
+      <tr><td><b>严格不变</b> Strict</td><td>+ 残差方差跨时点相等</td><td>最严格，通常不作硬性要求</td></tr>
+    </tbody>
+  </table>
+  <p><strong>判定标准（Chen, 2007）：</strong>不依赖 Δχ²（大样本下几乎必然显著），而是看拟合指数变化：metric 要求 ΔCFI ≤ 0.010 且 ΔRMSEA ≤ 0.015 且 ΔSRMR ≤ 0.030；scalar 与 strict 要求 ΔCFI ≤ 0.010、ΔRMSEA ≤ 0.015、ΔSRMR ≤ 0.010。</p>
+
+  <h3>4.2 四层次结果与判定（本例）</h3>
+  <p>六个潜变量（SMU1/SMU2/SMU3/SWB1/SWB2/SWB3）做纵向 CFA，逐层加约束（并统一设定「同题项跨波残差相关」，这是纵向 CFA 的标准做法）：</p>
+  <table>
+    <thead><tr><th>模型</th><th>χ²</th><th>df</th><th>p</th><th>CFI</th><th>TLI</th><th>RMSEA</th><th>SRMR</th><th>ΔCFI</th><th>ΔRMSEA</th><th>ΔSRMR</th></tr></thead>
+    <tbody>
+      <tr><td><b>Configural</b></td><td>109.20</td><td>102</td><td>0.295</td><td>0.998</td><td>0.996</td><td>0.013</td><td>0.032</td><td>—</td><td>—</td><td>—</td></tr>
+      <tr><td><b>Metric</b></td><td>111.63</td><td>110</td><td>0.439</td><td>1.000</td><td>0.999</td><td>0.006</td><td>0.033</td><td>+0.002</td><td>-0.007</td><td>+0.001</td></tr>
+      <tr><td><b>Scalar</b></td><td>122.83</td><td>122</td><td>0.462</td><td>1.000</td><td>1.000</td><td>0.004</td><td>0.033</td><td>+0.000</td><td>-0.002</td><td>-0.000</td></tr>
+      <tr><td><b>Strict</b></td><td>135.67</td><td>134</td><td>0.443</td><td>1.000</td><td>0.999</td><td>0.006</td><td>0.034</td><td>-0.000</td><td>+0.001</td><td>+0.000</td></tr>
+    </tbody>
+  </table>
+  <div class="callout">
+    <b>判定结论：</b>每一层与前一层相比，ΔCFI（≤0.010）、ΔRMSEA（≤0.015）、ΔSRMR（≤0.030/0.010）全部满足 Chen (2007) 标准 → <strong>达到严格不变（Strict Invariance）</strong>。这意味着两变量在各时点「测的是同一个东西」，跨时点比较有基础，可以放心跑 CLPM。
+  </div>
+  <p>顺便报告各时点标准化载荷（configural 模型，反映测量质量，0.77–0.86 均 &gt; 0.70）：</p>
+  <table>
+    <thead><tr><th>潜变量</th><th>题 1</th><th>题 2</th><th>题 3</th><th>潜变量</th><th>题 1</th><th>题 2</th><th>题 3</th></tr></thead>
+    <tbody>
+      <tr><td>SMU1</td><td>0.834</td><td>0.802</td><td>0.792</td><td>SWB1</td><td>0.771</td><td>0.781</td><td>0.801</td></tr>
+      <tr><td>SMU2</td><td>0.818</td><td>0.789</td><td>0.791</td><td>SWB2</td><td>0.791</td><td>0.808</td><td>0.800</td></tr>
+      <tr><td>SMU3</td><td>0.840</td><td>0.862</td><td>0.804</td><td>SWB3</td><td>0.773</td><td>0.826</td><td>0.777</td></tr>
+    </tbody>
+  </table>
+
+  <h3>4.3 这一步的代码长什么样</h3>
+  <p>Mplus 中，四层不变性靠「标签等值」实现。以 metric 为例：</p>
+  <pre><span class="c">! CLPM_02_inv_metric.inp（节选）</span>
+MODEL:
+  <span class="c">! 载荷等值：同一标签 (a2)(a3)(b2)(b3) 跨波共享 → 弱不变</span>
+  SMU1 BY sm1_1@1 sm1_2 (a2) sm1_3 (a3);
+  SMU2 BY sm2_1@1 sm2_2 (a2) sm2_3 (a3);
+  SMU3 BY sm3_1@1 sm3_2 (a2) sm3_3 (a3);
+  SWB1 BY wb1_1@1 wb1_2 (b2) wb1_3 (b3);
+  SWB2 BY wb2_1@1 wb2_2 (b2) wb2_3 (b3);
+  SWB3 BY wb3_1@1 wb3_2 (b2) wb3_3 (b3);
+  <span class="c">! 潜变量两两相关 + 同题项跨波残差相关（纵向 CFA 标准）</span>
+  SMU1 WITH SMU2 SMU3 SWB1 SWB2 SWB3;
+  ...
+  sm1_1 WITH sm2_1 sm3_1;  sm2_1 WITH sm3_1;
+  ...</pre>
+  <p class="muted">Scalar 再加 <code>[sm1_1 sm2_1 sm3_1] (i_sm1);</code> 式截距标签；Strict 再加 <code>sm1_1 sm2_1 sm3_1 (e_sm1);</code> 式残差标签。四个模型依次运行后，比较相邻模型的 ΔCFI/ΔRMSEA/ΔSRMR 即完成判定——这与 Mplus 官方纵向不变性流程一致，无需写额外代码。</p>
+</section>
+
+<!-- ==================== 五 CLPM 建模 ==================== -->
+<section id="s5">
+  <div class="sec-cover cv-5">
+    <div class="cv-num">05</div>
+    <div class="cv-body">
+      <h2>CLPM 建模与拟合（建模）</h2>
+      <p class="cv-sub">模型里到底设了哪些路径、完整 Mplus 代码、拟合指数怎么看</p>
+    </div>
+    <div class="cv-step"><span class="cv-tag">板块 5 / 8</span>
+      <span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot on"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span>
+    </div>
+  </div>
+
+  <h3>5.1 模型设定：路径清单</h3>
+  <p>在测量不变性（至少 metric，本例达 strict）基础上，正式建立 CLPM。模型包含四类设定：</p>
+  <ol>
+    <li><strong>测量模型</strong>：6 个潜变量，载荷跨波等值（沿用 metric 标签）；</li>
+    <li><strong>自回归</strong>：SMU2←SMU1、SMU3←SMU2；SWB2←SWB1、SWB3←SWB2；</li>
+    <li><strong>交叉滞后</strong>：SMU2←SWB1、SMU3←SWB2；SWB2←SMU1、SWB3←SMU2（核心）；</li>
+    <li><strong>相关结构</strong>：T1 潜变量相关 SMU1↔SWB1；T2/T3 残差相关 SMU2↔SWB2、SMU3↔SWB3；同题项跨波残差相关 18 条。</li>
+  </ol>
+  <div class="callout warn">
+    <b>一个常见坑：</b>潜变量 CLPM 中，T2/T3 的「同期相关」是<strong>残差</strong>相关（预测后的剩余部分相关），不是原始相关；同时，自回归/交叉滞后已解释的关系<strong>不能再设自由协方差</strong>（如 SMU1↔SMU2），否则参数冗余、模型不可识别。Mplus 默认潜变量间协方差为 0，只需显式声明要放开的 3 条同期相关。
+  </div>
+
+  <h3>5.2 完整 Mplus 代码（可直接运行）</h3>
+  <p>把 <code>clpm_data.dat</code> 放同一目录即可运行（Mplus 8 及以上；<code>ESTIMATOR=MLR</code> 同时处理非正态与缺失）：</p>
+  <pre><span class="c">TITLE: CLPM 示例 · 3 波潜变量交叉滞后面板模型</span>
+DATA:  FILE = clpm_data.dat;
+VARIABLE:
+  NAMES = gender grade
+          sm1_1 sm1_2 sm1_3 wb1_1 wb1_2 wb1_3
+          sm2_1 sm2_2 sm2_3 wb2_1 wb2_2 wb2_3
+          sm3_1 sm3_2 sm3_3 wb3_1 wb3_2 wb3_3;
+  USEVAR = sm1_1 sm1_2 sm1_3 wb1_1 wb1_2 wb1_3
+           sm2_1 sm2_2 sm2_3 wb2_1 wb2_2 wb2_3
+           sm3_1 sm3_2 sm3_3 wb3_1 wb3_2 wb3_3;
+  MISSING = ALL(-999);
+ANALYSIS: ESTIMATOR = MLR;  ITERATIONS = 2000;
+MODEL:
+  <span class="c">! --- 测量模型（载荷跨波等值，沿用不变性结果）---</span>
+  SMU1 BY sm1_1@1 sm1_2 (a2) sm1_3 (a3);
+  SMU2 BY sm2_1@1 sm2_2 (a2) sm2_3 (a3);
+  SMU3 BY sm3_1@1 sm3_2 (a2) sm3_3 (a3);
+  SWB1 BY wb1_1@1 wb1_2 (b2) wb1_3 (b3);
+  SWB2 BY wb2_1@1 wb2_2 (b2) wb2_3 (b3);
+  SWB3 BY wb3_1@1 wb3_2 (b2) wb3_3 (b3);
+  <span class="c">! --- 自回归 ---</span>
+  SMU2 ON SMU1;  SMU3 ON SMU2;
+  SWB2 ON SWB1;  SWB3 ON SWB2;
+  <span class="c">! --- 交叉滞后（核心）---</span>
+  SMU2 ON SWB1;  SMU3 ON SWB2;
+  SWB2 ON SMU1;  SWB3 ON SMU2;
+  <span class="c">! --- 同期相关 / 残差相关 ---</span>
+  SMU1 WITH SWB1;
+  SMU2 WITH SWB2;
+  SMU3 WITH SWB3;
+  <span class="c">! --- 同题项跨波残差相关（18 条）---</span>
+  sm1_1 WITH sm2_1 sm3_1;  sm2_1 WITH sm3_1;
+  sm1_2 WITH sm2_2 sm3_2;  sm2_2 WITH sm3_2;
+  sm1_3 WITH sm2_3 sm3_3;  sm2_3 WITH sm3_3;
+  wb1_1 WITH wb2_1 wb3_1;  wb2_1 WITH wb3_1;
+  wb1_2 WITH wb2_2 wb3_2;  wb2_2 WITH wb3_2;
+  wb1_3 WITH wb2_3 wb3_3;  wb2_3 WITH wb3_3;
+OUTPUT: SAMPSTAT STDYX CINTERVAL;</pre>
+  <p class="muted">想加协变量（如性别、年级）时，在 Mplus 里加 <code>SMU2 ON gender;</code> 即可（观测协变量建议先标准化）。</p>
+
+  <h3>5.3 拟合指数结果与判据</h3>
+  <table>
+    <thead><tr><th>指标</th><th>数值</th><th>判据</th><th>结论</th></tr></thead>
+    <tbody>
+      <tr><td>χ²/df</td><td>116.27/114 = 1.02</td><td>&lt; 5 可接受，&lt; 3 良好</td><td><span class="tag t-ok">良好</span></td></tr>
+      <tr><td>CFI</td><td>0.999</td><td>&gt; 0.85 可接受，&gt; 0.90 良好</td><td><span class="tag t-ok">良好</span></td></tr>
+      <tr><td>TLI</td><td>0.999</td><td>&gt; 0.85 可接受，&gt; 0.90 良好</td><td><span class="tag t-ok">良好</span></td></tr>
+      <tr><td>RMSEA</td><td>0.007</td><td>&lt; 0.10 可接受，&lt; 0.08 良好</td><td><span class="tag t-ok">良好</span></td></tr>
+      <tr><td>SRMR</td><td>0.036</td><td>&lt; 0.10 可接受，&lt; 0.08 良好</td><td><span class="tag t-ok">良好</span></td></tr>
+    </tbody>
+  </table>
+  <div class="callout">
+    <b>结论：</b>χ²/df=1.02、CFI/TLI≈1.00、RMSEA=0.007、SRMR=0.036——按上述判据全部达到「良好」水平，模型设定与数据一致，可以进行路径解读。拟合好的原因之一是数据按该结构生成且正确设定了残差相关——真实研究中若拟合欠佳，可借助修正指数（<code>MODINDICES</code>）检查漏设路径。
+  </div>
+</section>
+
+<!-- ==================== 六 路径结果 ==================== -->
+<section id="s6">
+  <div class="sec-cover cv-1">
+    <div class="cv-num">06</div>
+    <div class="cv-body">
+      <h2>路径结果与解读（结果）</h2>
+      <p class="cv-sub">全路径系数表、谁主导谁、效应怎么看</p>
+    </div>
+    <div class="cv-step"><span class="cv-tag">板块 6 / 8</span>
+      <span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot on"></span><span class="dot"></span><span class="dot"></span>
+    </div>
+  </div>
+
+  <h3>6.1 全路径系数表（标准化为主）</h3>
+  <table>
+    <thead><tr><th>路径</th><th>类别</th><th>b（非标准化）</th><th>β（标准化）</th><th>SE</th><th>z</th><th>p</th><th>显著性</th></tr></thead>
+    <tbody>
+      <tr><td>SMU2 ← SMU1</td><td rowspan="4">自回归</td><td>0.601</td><td>0.610</td><td>0.054</td><td>11.10</td><td>&lt;0.001</td><td><span class="tag t-ok">***</span></td></tr>
+      <tr><td>SMU3 ← SMU2</td><td>0.583</td><td>0.547</td><td>0.063</td><td>9.28</td><td>&lt;0.001</td><td><span class="tag t-ok">***</span></td></tr>
+      <tr><td>SWB2 ← SWB1</td><td>0.571</td><td>0.558</td><td>0.054</td><td>10.64</td><td>&lt;0.001</td><td><span class="tag t-ok">***</span></td></tr>
+      <tr><td>SWB3 ← SWB2</td><td>0.539</td><td>0.571</td><td>0.055</td><td>9.72</td><td>&lt;0.001</td><td><span class="tag t-ok">***</span></td></tr>
+      <tr><td><b>SWB2 ← SMU1</b></td><td rowspan="2">交叉滞后<br>SMU→SWB</td><td><b>-0.236</b></td><td><b>-0.265</b></td><td>0.046</td><td>-5.13</td><td>&lt;0.001</td><td><span class="tag t-ok">*** 显著</span></td></tr>
+      <tr><td><b>SWB3 ← SMU2</b></td><td><b>-0.105</b></td><td><b>-0.123</b></td><td>0.050</td><td>-2.10</td><td>0.036</td><td><span class="tag t-ok">* 显著</span></td></tr>
+      <tr><td>SMU2 ← SWB1</td><td rowspan="2">交叉滞后<br>SWB→SMU</td><td>0.084</td><td>0.074</td><td>0.062</td><td>1.34</td><td>0.179</td><td><span class="tag t-warn">ns</span></td></tr>
+      <tr><td>SMU3 ← SWB2</td><td>-0.101</td><td>-0.085</td><td>0.068</td><td>-1.47</td><td>0.141</td><td><span class="tag t-warn">ns</span></td></tr>
+    </tbody>
+  </table>
+  <p class="muted">显著性符号：*** p&lt;0.001、** p&lt;0.01、* p&lt;0.05、ns 不显著。报告时给出非标准化 b 与标准化 β 两者，并附 95% CI（Mplus OUTPUT CINTERVAL）。</p>
+
+  <h3>6.2 关键结论：谁主导谁</h3>
+  <div class="res-grid">
+    <div class="res-card res-1">
+      <h4>① SMU → SWB 显著负向</h4>
+      <p>β=-0.265（p&lt;0.001）与 β=-0.123（p=0.036）：社交媒体使用水平越高，半年后的主观幸福感越低——支持 H1。</p>
+    </div>
+    <div class="res-card res-2">
+      <h4>② SWB → SMU 不显著</h4>
+      <p>β=0.074（p=0.179）与 β=-0.085（p=0.141）：幸福感并不能显著预测后来的社交媒体使用——不拒绝 H2。</p>
+    </div>
+    <div class="res-card res-3">
+      <h4>③ 结论：单向负向「领先」</h4>
+      <p>两条方向相反、一显著一不显著 → 证据支持「社交媒体使用领先于幸福感下降」，而非反之。</p>
+    </div>
+  </div>
+  <div class="fig">
+    <svg viewBox="0 0 680 340" role="img" aria-label="CLPM 结果图（带标准化系数）">
+      <title>CLPM 结果图（带标准化系数）</title>
+      <defs>
+        <marker id="ar3" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path>
+        </marker>
+      </defs>
+      <text x="110" y="24" text-anchor="middle" font-size="13" font-weight="600" fill="#444441">T1</text>
+      <text x="340" y="24" text-anchor="middle" font-size="13" font-weight="600" fill="#444441">T2</text>
+      <text x="570" y="24" text-anchor="middle" font-size="13" font-weight="600" fill="#444441">T3</text>
+      <g><rect x="68" y="90" width="84" height="38" rx="9" fill="#E6F1FB" stroke="#185FA5" stroke-width="0.8"></rect><text x="110" y="109" text-anchor="middle" dominant-baseline="central" font-size="13" font-weight="600" fill="#0C447C">SMU</text></g>
+      <g><rect x="68" y="210" width="84" height="38" rx="9" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"></rect><text x="110" y="229" text-anchor="middle" dominant-baseline="central" font-size="13" font-weight="600" fill="#085041">SWB</text></g>
+      <g><rect x="298" y="90" width="84" height="38" rx="9" fill="#E6F1FB" stroke="#185FA5" stroke-width="0.8"></rect><text x="340" y="109" text-anchor="middle" dominant-baseline="central" font-size="13" font-weight="600" fill="#0C447C">SMU</text></g>
+      <g><rect x="298" y="210" width="84" height="38" rx="9" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"></rect><text x="340" y="229" text-anchor="middle" dominant-baseline="central" font-size="13" font-weight="600" fill="#085041">SWB</text></g>
+      <g><rect x="528" y="90" width="84" height="38" rx="9" fill="#E6F1FB" stroke="#185FA5" stroke-width="0.8"></rect><text x="570" y="109" text-anchor="middle" dominant-baseline="central" font-size="13" font-weight="600" fill="#0C447C">SMU</text></g>
+      <g><rect x="528" y="210" width="84" height="38" rx="9" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"></rect><text x="570" y="229" text-anchor="middle" dominant-baseline="central" font-size="13" font-weight="600" fill="#085041">SWB</text></g>
+      <!-- 自回归（带系数） -->
+      <line x1="152" y1="109" x2="298" y2="109" stroke="#5F5E5A" stroke-width="1.6" marker-end="url(#ar3)"></line>
+      <text x="225" y="101" text-anchor="middle" font-size="11.5" fill="#444441">.610***</text>
+      <line x1="382" y1="109" x2="528" y2="109" stroke="#5F5E5A" stroke-width="1.6" marker-end="url(#ar3)"></line>
+      <text x="455" y="101" text-anchor="middle" font-size="11.5" fill="#444441">.547***</text>
+      <line x1="152" y1="229" x2="298" y2="229" stroke="#5F5E5A" stroke-width="1.6" marker-end="url(#ar3)"></line>
+      <text x="225" y="221" text-anchor="middle" font-size="11.5" fill="#444441">.558***</text>
+      <line x1="382" y1="229" x2="528" y2="229" stroke="#5F5E5A" stroke-width="1.6" marker-end="url(#ar3)"></line>
+      <text x="455" y="221" text-anchor="middle" font-size="11.5" fill="#444441">.571***</text>
+      <!-- 交叉滞后 SMU->SWB（箭头指向 SWB 左边缘中部） -->
+      <line x1="152" y1="109" x2="298" y2="222" stroke="#c23a31" stroke-width="2.4" marker-end="url(#ar3)"></line>
+      <text x="196" y="166" text-anchor="middle" font-size="13" font-weight="700" fill="#c23a31">-.265***</text>
+      <line x1="382" y1="109" x2="528" y2="222" stroke="#c23a31" stroke-width="2.4" marker-end="url(#ar3)"></line>
+      <text x="426" y="166" text-anchor="middle" font-size="13" font-weight="700" fill="#c23a31">-.123*</text>
+      <!-- 交叉滞后 SWB->SMU（ns，灰色虚线，箭头指向 SMU 左边缘中部） -->
+      <line x1="152" y1="229" x2="298" y2="116" stroke="#9a9a9a" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#ar3)"></line>
+      <text x="196" y="262" text-anchor="middle" font-size="12" fill="#9a9a9a">.074 ns</text>
+      <line x1="382" y1="229" x2="528" y2="116" stroke="#9a9a9a" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#ar3)"></line>
+      <text x="426" y="262" text-anchor="middle" font-size="12" fill="#9a9a9a">-.085 ns</text>
+      <!-- 同期相关 -->
+      <path d="M110,132 Q110,170 110,208" fill="none" stroke="#3B6D11" stroke-width="1.6" marker-end="url(#ar3)"></path>
+      <path d="M110,208 Q110,170 110,132" fill="none" stroke="#3B6D11" stroke-width="1.6" marker-end="url(#ar3)"></path>
+      <path d="M340,132 Q340,170 340,208" fill="none" stroke="#3B6D11" stroke-width="1.6" marker-end="url(#ar3)"></path>
+      <path d="M340,208 Q340,170 340,132" fill="none" stroke="#3B6D11" stroke-width="1.6" marker-end="url(#ar3)"></path>
+      <path d="M570,132 Q570,170 570,208" fill="none" stroke="#3B6D11" stroke-width="1.6" marker-end="url(#ar3)"></path>
+      <path d="M570,208 Q570,170 570,132" fill="none" stroke="#3B6D11" stroke-width="1.6" marker-end="url(#ar3)"></path>
+      <text x="96" y="172" text-anchor="middle" font-size="11" fill="#3B6D11">r</text>
+      <text x="326" y="172" text-anchor="middle" font-size="11" fill="#3B6D11">r</text>
+      <text x="556" y="172" text-anchor="middle" font-size="11" fill="#3B6D11">r</text>
+      <text x="340" y="300" text-anchor="middle" font-size="12.5" fill="#5b6472">注：β 为标准化系数；红实线=SMU→SWB（显著负），灰虚线=SWB→SMU（不显著）</text>
+    </svg>
+    <div class="cap">图 3 · CLPM 结果：社交媒体使用显著负向「领先」幸福感，反向路径不显著</div>
+  </div>
+
+  <h3>6.3 效应怎么解读</h3>
+  <ul>
+    <li><strong>自回归 β≈0.55–0.61</strong>：两变量均有中等偏高的跨波稳定性（trait 性），控制自回归后交叉效应仍显著，说明效应「干净」；</li>
+    <li><strong>β<sub>SMU→SWB</sub>=-0.265</strong>：SMU 每高出 1 个标准差，半年后 SWB 约低 0.27 个标准差——社会科学中属中等的滞后效应；</li>
+    <li><strong>效应递减</strong>：T1→T2（-0.265）强于 T2→T3（-0.123），说明影响在早期更明显，随时间衰减——可结合理论解释（如新接触期影响更大）；</li>
+    <li><strong>方向对比</strong>：|-0.265| vs |0.074|、|-0.123| vs |-0.085|，SMU→SWB 两个时点都占优 → 因果倾向明确。</li>
+  </ul>
+  <div class="callout">
+    <b>怎么向导师/审稿人表述：</b>「三波交叉滞后面板模型显示，社交媒体使用显著负向预测半年后的主观幸福感（T1→T2: β=-0.265, p&lt;0.001；T2→T3: β=-0.123, p=0.036），而主观幸福感对社交媒体使用的反向预测不显著（p&gt;0.14）。结果支持『社交媒体使用领先于幸福感下降』的单向假说。」
+  </div>
+</section>
+
+<!-- ==================== 七 模型比较与 RI-CLPM ==================== -->
+<section id="s7">
+  <div class="sec-cover cv-2">
+    <div class="cv-num">07</div>
+    <div class="cv-body">
+      <h2>模型比较与 RI-CLPM（稳健性）</h2>
+      <p class="cv-sub">效应是否跨时点稳定、个体内 vs 个体间怎么分</p>
+    </div>
+    <div class="cv-step"><span class="cv-tag">板块 7 / 8</span>
+      <span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot on"></span><span class="dot"></span>
+    </div>
+  </div>
+
+  <h3>7.1 模型比较：自回归与交叉滞后是否跨时点等值</h3>
+  <p>进阶一步：检验效应是否「平稳」——自回归系数在 T1→T2 与 T2→T3 是否相同？交叉滞后是否相同？用约束模型与无约束模型比较（ΔCFI ≤ 0.010、ΔRMSEA ≤ 0.015 视为无显著恶化）：</p>
+  <table>
+    <thead><tr><th>模型</th><th>约束</th><th>χ²</th><th>df</th><th>p</th><th>CFI</th><th>RMSEA</th><th>SRMR</th><th>ΔCFI</th><th>ΔRMSEA</th></tr></thead>
+    <tbody>
+      <tr><td><b>M1</b></td><td>无约束（基准）</td><td>116.27</td><td>114</td><td>0.423</td><td>0.999</td><td>0.007</td><td>0.036</td><td>—</td><td>—</td></tr>
+      <tr><td><b>M2</b></td><td>自回归跨波等值</td><td>116.47</td><td>116</td><td>0.470</td><td>1.000</td><td>0.003</td><td>0.036</td><td>+0.001</td><td>-0.004</td></tr>
+      <tr><td><b>M3</b></td><td>自回归 + 交叉滞后等值</td><td>125.11</td><td>118</td><td>0.310</td><td>0.998</td><td>0.012</td><td>0.042</td><td>-0.002</td><td>+0.009</td></tr>
+    </tbody>
+  </table>
+  <div class="callout">
+    <b>结论怎么读（详细版）：</b>
+    <ul style="margin:6px 0 0">
+      <li><strong>什么叫「效应跨时点稳定（stationary）」：</strong>模型比较问的是——T1→T2 的自回归系数，和 T2→T3 的自回归系数，是不是「同一个数」？交叉滞后同理。M2 强制两段自回归相等，M3 再强制两段交叉滞后相等；如果加了这些约束后模型拟合没有明显变差（ΔCFI、ΔRMSEA 都在阈值内），就说明这两段效应大小差不多，可以看作「稳定/平稳」的过程；</li>
+      <li><strong>Δ 是「加了约束后拟合变差多少」：</strong>ΔCFI = 约束模型 CFI − 基准模型 CFI。变差 = 负值；本例 M1→M2 的 ΔCFI=+0.001（拟合反而略好，纯属抽样波动）、M2→M3 的 ΔCFI=-0.002（略差一点点）——都在 ±0.01 容差内，故判定「约束可接受」；</li>
+      <li><strong>等值版模型有什么好处：</strong>M3 参数更少（df 更大），估计的系数是两段共用的「平均效应」，报告更简洁、功效更高；本例选用 M1 报告逐时点效应，是为了让读者看清 T1→T2 与 T2→T3 各自的强度（还顺带看到效应递减），两种报告方式的结论一致（SMU→SWB 都显著负、SWB→SMU 都不显著），所以怎么写都站得住。</li>
+    </ul>
+  </div>
+
+  <h3>7.2 为什么还要看 RI-CLPM（ICC 先行）</h3>
+  <p>传统 CLPM 的一个被广泛讨论的局限：它把「个体间稳定差异」与「个体内变化」混在一起（Hamaker et al., 2015）。先看个体间差异占多少——用混合模型算组内相关（ICC）：</p>
+  <table>
+    <thead><tr><th>变量</th><th>个体间方差</th><th>个体内方差</th><th>ICC</th><th>解读</th></tr></thead>
+    <tbody>
+      <tr><td>SMU 社交媒体使用</td><td>0.320</td><td>0.423</td><td><b>0.430</b></td><td>43% 的方差来自个体间稳定差异</td></tr>
+      <tr><td>SWB 主观幸福感</td><td>0.314</td><td>0.342</td><td><b>0.479</b></td><td>约一半方差来自个体间稳定差异</td></tr>
+    </tbody>
+  </table>
+  <p class="muted">经验规则：ICC &gt; 0.10 即提示个体间差异不可忽视。本例 ICC 高达 0.43–0.48 → 传统 CLPM 的结果可能混入个体间成分，<strong>建议用 RI-CLPM 复核</strong>个体内（within-person）动态。</p>
+
+  <h3>7.3 RI-CLPM：剥离个体间后，个体内还成立吗</h3>
+  <p><strong>随机截距交叉滞后面板模型</strong>（RI-CLPM）在每个构念上加一个「随机截距因子」（trait，载荷全 1），剥离个体间稳定水平，再估计波内（state）动态。模型结构如下：</p>
+  <div class="fig">
+    <svg viewBox="0 0 660 420" role="img" aria-label="RI-CLPM 模型图（经典 Hamaker 风格，3 波版）">
+      <title>RI-CLPM model (Hamaker style, 3 waves)</title>
+      <defs>
+        <marker id="ar5" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path>
+        </marker>
+      </defs>
+      <text x="190" y="22" text-anchor="middle" font-size="12" font-weight="600" fill="#444441">T1</text>
+      <text x="360" y="22" text-anchor="middle" font-size="12" font-weight="600" fill="#444441">T2</text>
+      <text x="530" y="22" text-anchor="middle" font-size="12" font-weight="600" fill="#444441">T3</text>
+      <!-- between 随机截距（椭圆） -->
+      <g><ellipse cx="58" cy="108" rx="46" ry="22" fill="#EAF1FF" stroke="#185FA5" stroke-width="0.8"></ellipse><text x="58" y="112" text-anchor="middle" font-size="13" font-weight="700" fill="#0C447C">BS</text></g>
+      <g><ellipse cx="58" cy="234" rx="46" ry="22" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"></ellipse><text x="58" y="238" text-anchor="middle" font-size="13" font-weight="700" fill="#085041">BA</text></g>
+      <!-- BS<->BA 协方差 -->
+      <line x1="40" y1="130" x2="40" y2="212" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#ar5)"></line>
+      <line x1="40" y1="212" x2="40" y2="130" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#ar5)"></line>
+      <text x="26" y="176" text-anchor="middle" font-size="11" font-style="italic" fill="#5F5E5A">Φ</text>
+      <!-- 题项 S1..S3 -->
+      <g><rect x="160" y="42" width="60" height="22" rx="3" fill="#fff" stroke="#444441" stroke-width="0.6"></rect><text x="190" y="57" text-anchor="middle" font-size="12" fill="#2C2C2A">S1</text></g>
+      <g><rect x="330" y="42" width="60" height="22" rx="3" fill="#fff" stroke="#444441" stroke-width="0.6"></rect><text x="360" y="57" text-anchor="middle" font-size="12" fill="#2C2C2A">S2</text></g>
+      <g><rect x="500" y="42" width="60" height="22" rx="3" fill="#fff" stroke="#444441" stroke-width="0.6"></rect><text x="530" y="57" text-anchor="middle" font-size="12" fill="#2C2C2A">S3</text></g>
+      <!-- within 潜变量 WS1..3 / WA1..3 -->
+      <g><ellipse cx="190" cy="108" rx="34" ry="18" fill="#EAF1FF" stroke="#185FA5" stroke-width="0.8"></ellipse><text x="190" y="112" text-anchor="middle" font-size="12" font-weight="700" fill="#0C447C">WS1</text></g>
+      <g><ellipse cx="360" cy="108" rx="34" ry="18" fill="#EAF1FF" stroke="#185FA5" stroke-width="0.8"></ellipse><text x="360" y="112" text-anchor="middle" font-size="12" font-weight="700" fill="#0C447C">WS2</text></g>
+      <g><ellipse cx="530" cy="108" rx="34" ry="18" fill="#EAF1FF" stroke="#185FA5" stroke-width="0.8"></ellipse><text x="530" y="112" text-anchor="middle" font-size="12" font-weight="700" fill="#0C447C">WS3</text></g>
+      <g><ellipse cx="190" cy="234" rx="34" ry="18" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"></ellipse><text x="190" y="238" text-anchor="middle" font-size="12" font-weight="700" fill="#085041">WA1</text></g>
+      <g><ellipse cx="360" cy="234" rx="34" ry="18" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"></ellipse><text x="360" y="238" text-anchor="middle" font-size="12" font-weight="700" fill="#085041">WA2</text></g>
+      <g><ellipse cx="530" cy="234" rx="34" ry="18" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"></ellipse><text x="530" y="238" text-anchor="middle" font-size="12" font-weight="700" fill="#085041">WA3</text></g>
+      <!-- 题项 A1..A3 -->
+      <g><rect x="160" y="298" width="60" height="22" rx="3" fill="#fff" stroke="#444441" stroke-width="0.6"></rect><text x="190" y="313" text-anchor="middle" font-size="12" fill="#2C2C2A">A1</text></g>
+      <g><rect x="330" y="298" width="60" height="22" rx="3" fill="#fff" stroke="#444441" stroke-width="0.6"></rect><text x="360" y="313" text-anchor="middle" font-size="12" fill="#2C2C2A">A2</text></g>
+      <g><rect x="500" y="298" width="60" height="22" rx="3" fill="#fff" stroke="#444441" stroke-width="0.6"></rect><text x="530" y="313" text-anchor="middle" font-size="12" fill="#2C2C2A">A3</text></g>
+      <!-- BS -> S（载荷 1，箭头触矩形边） -->
+      <line x1="93" y1="94" x2="166" y2="58" stroke="#185FA5" stroke-width="1.4" marker-end="url(#ar5)"></line><text x="132" y="70" font-size="10" fill="#185FA5">1</text>
+      <line x1="101" y1="100" x2="334" y2="58" stroke="#185FA5" stroke-width="1.4" marker-end="url(#ar5)"></line><text x="220" y="70" font-size="10" fill="#185FA5">1</text>
+      <line x1="103" y1="103" x2="502" y2="58" stroke="#185FA5" stroke-width="1.4" marker-end="url(#ar5)"></line><text x="300" y="74" font-size="10" fill="#185FA5">1</text>
+      <!-- BA -> A（载荷 1） -->
+      <line x1="87" y1="251" x2="164" y2="304" stroke="#0F6E56" stroke-width="1.4" marker-end="url(#ar5)"></line><text x="132" y="290" font-size="10" fill="#0F6E56">1</text>
+      <line x1="98" y1="245" x2="334" y2="304" stroke="#0F6E56" stroke-width="1.4" marker-end="url(#ar5)"></line><text x="220" y="290" font-size="10" fill="#0F6E56">1</text>
+      <line x1="101" y1="241" x2="502" y2="304" stroke="#0F6E56" stroke-width="1.4" marker-end="url(#ar5)"></line><text x="300" y="290" font-size="10" fill="#0F6E56">1</text>
+      <!-- WS_t -> S_t（within 测量） -->
+      <line x1="190" y1="90" x2="190" y2="64" stroke="#185FA5" stroke-width="1.4" marker-end="url(#ar5)"></line>
+      <line x1="360" y1="90" x2="360" y2="64" stroke="#185FA5" stroke-width="1.4" marker-end="url(#ar5)"></line>
+      <line x1="530" y1="90" x2="530" y2="64" stroke="#185FA5" stroke-width="1.4" marker-end="url(#ar5)"></line>
+      <!-- WA_t -> A_t -->
+      <line x1="190" y1="252" x2="190" y2="298" stroke="#0F6E56" stroke-width="1.4" marker-end="url(#ar5)"></line>
+      <line x1="360" y1="252" x2="360" y2="298" stroke="#0F6E56" stroke-width="1.4" marker-end="url(#ar5)"></line>
+      <line x1="530" y1="252" x2="530" y2="298" stroke="#0F6E56" stroke-width="1.4" marker-end="url(#ar5)"></line>
+      <!-- within 自回归（椭圆边缘到边缘） -->
+      <line x1="224" y1="108" x2="326" y2="108" stroke="#5F5E5A" stroke-width="1.6" marker-end="url(#ar5)"></line>
+      <line x1="394" y1="108" x2="496" y2="108" stroke="#5F5E5A" stroke-width="1.6" marker-end="url(#ar5)"></line>
+      <line x1="224" y1="234" x2="326" y2="234" stroke="#5F5E5A" stroke-width="1.6" marker-end="url(#ar5)"></line>
+      <line x1="394" y1="234" x2="496" y2="234" stroke="#5F5E5A" stroke-width="1.6" marker-end="url(#ar5)"></line>
+      <!-- within 交叉滞后（椭圆边缘到边缘，箭头触边） -->
+      <line x1="210" y1="123" x2="340" y2="219" stroke="#c23a31" stroke-width="2" marker-end="url(#ar5)"></line>
+      <line x1="380" y1="123" x2="510" y2="219" stroke="#c23a31" stroke-width="2" marker-end="url(#ar5)"></line>
+      <line x1="210" y1="219" x2="340" y2="123" stroke="#9a9a9a" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#ar5)"></line>
+      <line x1="380" y1="219" x2="510" y2="123" stroke="#9a9a9a" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#ar5)"></line>
+      <text x="282" y="172" text-anchor="middle" font-size="11" fill="#c23a31">β_SM</text>
+      <text x="452" y="172" text-anchor="middle" font-size="11" fill="#9a9a9a">β_WM</text>
+      <!-- within 同期相关 -->
+      <path d="M190,128 Q190,170 190,214" fill="none" stroke="#3B6D11" stroke-width="1.3" marker-end="url(#ar5)"></path>
+      <path d="M190,214 Q190,170 190,128" fill="none" stroke="#3B6D11" stroke-width="1.3" marker-end="url(#ar5)"></path>
+      <path d="M360,128 Q360,170 360,214" fill="none" stroke="#3B6D11" stroke-width="1.3" marker-end="url(#ar5)"></path>
+      <path d="M360,214 Q360,170 360,128" fill="none" stroke="#3B6D11" stroke-width="1.3" marker-end="url(#ar5)"></path>
+      <path d="M530,128 Q530,170 530,214" fill="none" stroke="#3B6D11" stroke-width="1.3" marker-end="url(#ar5)"></path>
+      <path d="M530,214 Q530,170 530,128" fill="none" stroke="#3B6D11" stroke-width="1.3" marker-end="url(#ar5)"></path>
+      <!-- 图例（下移，与题项行分离） -->
+      <g font-size="10.5" fill="#5F5E5A">
+        <ellipse cx="78" cy="352" rx="11" ry="6" fill="#EAF1FF" stroke="#185FA5" stroke-width="0.6"></ellipse><text x="96" y="356">Between 随机截距（BS/BA）</text>
+        <ellipse cx="78" cy="372" rx="11" ry="6" fill="#EAF1FF" stroke="#185FA5" stroke-width="0.6"></ellipse><text x="96" y="376">Within 潜变量（WS_t/WA_t）</text>
+        <line x1="280" y1="352" x2="306" y2="352" stroke="#c23a31" stroke-width="2"></line><text x="312" y="356">SM→SW（核心）</text>
+        <line x1="280" y1="372" x2="306" y2="372" stroke="#5F5E5A" stroke-width="1.6"></line><text x="312" y="376">自回归</text>
+        <line x1="446" y1="352" x2="472" y2="352" stroke="#9a9a9a" stroke-width="1.5" stroke-dasharray="6 4"></line><text x="478" y="356">SW→SM</text>
+        <path d="M446,372 Q456,368 466,372" fill="none" stroke="#3B6D11" stroke-width="1.3" marker-end="url(#ar5)"></path><text x="478" y="376">同期相关（within）</text>
+      </g>
+    </svg>
+    <div class="cap">图 4 · RI-CLPM（Hamaker 经典画法，3 波版）：左侧 BS/BA 随机截距反映个体间稳定差异，中间每个时点的 WS_t/WA_t 反映个体内波动，所有自回归与交叉滞后都在 within 潜变量之间估计</div>
+  </div>
+  <p>潜变量 RI-CLPM 的 Mplus 代码，在 CLPM 主模型基础上加两条随机截距因子即可：</p>
+  <pre><span class="c">TITLE: CLPM tutorial - robustness: latent RI-CLPM</span>
+DATA:  FILE = clpm_data.dat;
+VARIABLE:
+  NAMES = gender grade
+          sm1_1 sm1_2 sm1_3 wb1_1 wb1_2 wb1_3
+          sm2_1 sm2_2 sm2_3 wb2_1 wb2_2 wb2_3
+          sm3_1 sm3_2 sm3_3 wb3_1 wb3_2 wb3_3;
+  USEVAR = sm1_1 sm1_2 sm1_3 wb1_1 wb1_2 wb1_3
+           sm2_1 sm2_2 sm2_3 wb2_1 wb2_2 wb2_3
+           sm3_1 sm3_2 sm3_3 wb3_1 wb3_2 wb3_3;
+  MISSING = ALL(-999);
+ANALYSIS: ESTIMATOR = MLR;  ITERATIONS = 2000;
+MODEL:
+  <span class="c">! --- 测量模型（与 CLPM 主模型相同，载荷跨波等值）---</span>
+  SMU1 BY sm1_1@1 sm1_2 (a2) sm1_3 (a3);
+  SMU2 BY sm2_1@1 sm2_2 (a2) sm2_3 (a3);
+  SMU3 BY sm3_1@1 sm3_2 (a2) sm3_3 (a3);
+  SWB1 BY wb1_1@1 wb1_2 (b2) wb1_3 (b3);
+  SWB2 BY wb2_1@1 wb2_2 (b2) wb2_3 (b3);
+  SWB3 BY wb3_1@1 wb3_2 (b2) wb3_3 (b3);
+  <span class="c">! --- 随机截距（trait，个体间）---</span>
+  RI_SMU BY SMU1@1 SMU2@1 SMU3@1;
+  RI_SWB BY SWB1@1 SWB2@1 SWB3@1;
+  RI_SMU WITH RI_SWB;
+  <span class="c">! --- 个体内（within）动态：自回归 + 交叉滞后 ---</span>
+  SMU2 ON SMU1;  SMU3 ON SMU2;
+  SWB2 ON SWB1;  SWB3 ON SWB2;
+  SMU2 ON SWB1;  SMU3 ON SWB2;
+  SWB2 ON SMU1;  SWB3 ON SMU2;
+  <span class="c">! --- within 同期相关 + 同题项跨波残差相关 ---</span>
+  SMU1 WITH SWB1;  SMU2 WITH SWB2;  SMU3 WITH SWB3;
+  sm1_1 WITH sm2_1 sm3_1;  sm2_1 WITH sm3_1;
+  sm1_2 WITH sm2_2 sm3_2;  sm2_2 WITH sm3_2;
+  sm1_3 WITH sm2_3 sm3_3;  sm2_3 WITH sm3_3;
+  wb1_1 WITH wb2_1 wb3_1;  wb2_1 WITH wb3_1;
+  wb1_2 WITH wb2_2 wb3_2;  wb2_2 WITH wb3_2;
+  wb1_3 WITH wb2_3 wb3_3;  wb2_3 WITH wb3_3;
+OUTPUT: SAMPSTAT STDYX CINTERVAL;</pre>
+  <p>结果（within 层面路径）：</p>
+  <table>
+    <thead><tr><th>within 路径</th><th>b</th><th>β</th><th>p</th><th>显著性</th></tr></thead>
+    <tbody>
+      <tr><td>SMU2 ← SMU1</td><td>0.454</td><td>0.450</td><td>&lt;0.001</td><td><span class="tag t-ok">***</span></td></tr>
+      <tr><td>SMU3 ← SMU2</td><td>0.445</td><td>0.420</td><td>0.011</td><td><span class="tag t-ok">*</span></td></tr>
+      <tr><td>SWB2 ← SWB1</td><td>0.245</td><td>0.241</td><td>0.004</td><td><span class="tag t-ok">**</span></td></tr>
+      <tr><td>SWB3 ← SWB2</td><td>0.123</td><td>0.128</td><td>0.228</td><td><span class="tag t-warn">ns</span></td></tr>
+      <tr><td><b>SWB2 ← SMU1</b></td><td><b>-0.125</b></td><td><b>-0.128</b></td><td>0.007</td><td><span class="tag t-ok">** 显著负</span></td></tr>
+      <tr><td>SWB3 ← SMU2</td><td>-0.035</td><td>-0.038</td><td>0.529</td><td><span class="tag t-warn">ns</span></td></tr>
+      <tr><td>SMU2 ← SWB1</td><td>0.169</td><td>0.161</td><td>0.003</td><td><span class="tag t-ok">** 显著正</span></td></tr>
+      <tr><td>SMU3 ← SWB2</td><td>0.074</td><td>0.067</td><td>0.265</td><td><span class="tag t-warn">ns</span></td></tr>
+    </tbody>
+  </table>
+  <p class="muted">拟合：χ²=19.72, df=4, CFI=0.970, SRMR=0.050。df 很小（模型接近饱和），拟合指数参考价值有限，重点看路径方向与显著性。</p>
+  <div class="callout">
+    <b>CLPM 与 RI-CLPM 怎么对比着写：</b>
+    <ul style="margin:6px 0 0">
+      <li><strong>稳健的核心结论</strong>：剥离个体间差异后，SMU1→SWB2 的 within 效应仍显著为负（β=-0.128, p=0.007）→ 「社交媒体使用增多、幸福感随之下滑」的个体内动态<strong>在两种模型下都成立</strong>；</li>
+      <li><strong>差异点</strong>：CLPM 中 SWB1→SMU2 不显著（p=0.179），RI-CLPM 中变为显著正（p=0.003）——说明该方向的关系更多发生在个体内波动层面（某人某时点幸福感上升，短期内社交使用也略增），且个体间差异被剥离后更清晰；</li>
+      <li><strong>建议</strong>：报告两者，说明主结论不受模型选择影响，同时如实讨论差异（这正是审稿人喜欢看到的严谨）。</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ==================== 八 报告与交付 ==================== -->
+<section id="s8">
+  <div class="sec-cover cv-3">
+    <div class="cv-num">08</div>
+    <div class="cv-body">
+      <h2>论文报告与避坑要点（报告）</h2>
+      <p class="cv-sub">结果怎么写进论文、最容易翻车的 3 点、一句话记忆</p>
+    </div>
+    <div class="cv-step"><span class="cv-tag">板块 8 / 8</span>
+      <span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot on"></span>
+    </div>
+  </div>
+
+  <h3>8.1 结果怎么写进论文（可直接套用的模板）</h3>
+  <div class="callout">
+    <b>方法部分（数据与分析策略）：</b>「采用三波追踪设计（间隔 6 个月，N=420）。先检验纵向测量不变性（Chen, 2007），再建立交叉滞后面板模型（CLPM），使用稳健最大似然估计（MLR/FIML）处理缺失，并报告标准化系数。」
+  </div>
+  <div class="callout">
+    <b>结果部分（核心三段式）：</b>「纵向测量不变性检验支持严格不变（configural→metric→scalar→strict 的 ΔCFI≤0.010、ΔRMSEA≤0.015、ΔSRMR≤0.030/0.010）。CLPM 拟合良好（χ²(114)=116.27, p=0.423, CFI=0.999, TLI=0.999, RMSEA=0.007, SRMR=0.036）。社交媒体使用显著负向预测半年后的主观幸福感（T1→T2: β=-0.265, p&lt;0.001；T2→T3: β=-0.123, p=0.036），而主观幸福感对社交媒体使用的反向预测不显著（β=0.074, p=0.179；β=-0.085, p=0.141）。自回归系数为 0.55–0.61（均 p&lt;0.001）。稳健性检验中，RI-CLPM 剥离个体间差异后，SMU→SWB 的个体内效应仍显著（β=-0.128, p=0.007）。」
+  </div>
+  <div class="callout">
+    <b>讨论部分（要点）：</b>① 结果与「社交使用替代说 / 社会比较说」一致——过度使用削弱幸福感；② 单向而非双向，说明幸福感低并非社交媒体使用的先因；③ 效应随时间衰减；④ 局限性：观测数据非实验、两变量测量为自评，因果结论需谨慎。
+  </div>
+  <div class="callout bad">
+    <b>最容易翻车的 3 点（对照检查）：</b>① 没做测量不变性就直接跑 CLPM——跨时点比较无意义；② 漏设自回归或同题项跨波残差相关——交叉滞后系数有偏；③ 只报 p 值不报效应量与 CI，或把传统 CLPM 当「纯个体内」解读——ICC 高时应补 RI-CLPM。
+  </div>
+  <div class="callout">
+    <b>一句话记忆：</b>CLPM = 时间先后定方向 + 自回归控历史 + 比较两条交叉滞后（谁显著谁领先）；跨时点比较先过测量不变性，ICC 高再上 RI-CLPM。
+  </div>
+</section>
+
+</div>
+
+
+</body></html>
